@@ -59,8 +59,9 @@ function RecipeForm({ recipe }) {
     mutationFn: (data) => (recipe ? updateRecipe(recipe._id, data) : createRecipe(data)),
     onSuccess: (saved) => {
       queryClient.invalidateQueries({ queryKey: ["recipes"] })
-      // Seed the detail cache so the page we navigate to never shows pre-edit data.
-      queryClient.setQueryData(["recipe", saved._id], saved)
+      // Drop every cached copy (the detail page keys by viewer too) so the page we
+      // navigate to never shows pre-edit data; the save response has no like fields to seed with.
+      queryClient.removeQueries({ queryKey: ["recipe", saved._id] })
       navigate(`/recipes/${saved._id}`)
     },
   })

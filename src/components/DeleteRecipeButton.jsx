@@ -24,7 +24,7 @@ export default function DeleteRecipeButton({ recipe, onDeleted, size = "sm" }) {
     onSuccess: () => {
       setOpen(false)
       onDeleted?.()
-      queryClient.removeQueries({ queryKey: ["recipe", recipe._id], exact: true })
+      queryClient.removeQueries({ queryKey: ["recipe", recipe._id] })
       queryClient.invalidateQueries({ queryKey: ["recipes"] })
     },
   })

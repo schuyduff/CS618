@@ -1,10 +1,14 @@
+import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "react-router-dom"
+import { Heart } from "lucide-react"
+import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { fetchPosts, fetchRecipes } from "../api"
 import { FormError } from "./FormBits"
 
 function RecipeCard({ recipe }) {
+  const likes = recipe.likeCount ?? 0
   return (
     <Link to={`/recipes/${recipe._id}`} className="group block pb-6">
       <div className="relative">
@@ -14,6 +18,13 @@ function RecipeCard({ recipe }) {
           loading="lazy"
           className="aspect-[3/4] w-full bg-background object-cover transition-opacity group-hover:opacity-90"
         />
+        <p className="absolute right-2 top-2 flex items-center gap-1 bg-background/90 px-2 py-1 font-sans text-xs font-bold">
+          <Heart aria-hidden="true" className="size-3.5 text-primary" />
+          <span aria-hidden="true">{likes}</span>
+          <span className="sr-only">
+            {likes} like{likes === 1 ? "" : "s"}
+          </span>
+        </p>
         <h2 className="absolute inset-x-4 -bottom-6 bg-gold px-3 py-3 text-center font-sans text-xs font-bold uppercase leading-snug tracking-[0.2em] text-gold-foreground group-hover:underline">
           {recipe.title}
         </h2>
@@ -46,9 +57,11 @@ export function BlogPosts() {
 }
 
 export default function RecipeList() {
+  const [sort, setSort] = useState("newest")
+  // The server orders the list (likes counted by aggregation); never re-sort here.
   const { data, isLoading, isError, error } = useQuery({
-    queryKey: ["recipes"],
-    queryFn: () => fetchRecipes(),
+    queryKey: ["recipes", sort],
+    queryFn: () => fetchRecipes({ sort }),
   })
 
   return (
@@ -61,6 +74,19 @@ export default function RecipeList() {
       </p>
       <section className="bg-muted px-4 py-12">
         <div className="mx-auto max-w-6xl">
+          <div className="mb-8 flex items-center justify-end gap-2">
+            <Label htmlFor="recipe-sort">Sort by</Label>
+            <select
+              id="recipe-sort"
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+              className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+            >
+              <option value="newest">Newest</option>
+              <option value="mostLiked">Most liked</option>
+              <option value="leastLiked">Least liked</option>
+            </select>
+          </div>
           <FormError message={isError && `Couldn’t load recipes: ${error.message}`} />
           {data?.length === 0 && (
             <p className="text-center italic text-muted-foreground">

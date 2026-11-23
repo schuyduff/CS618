@@ -28,15 +28,36 @@ async function handle(res) {
   return res.json()
 }
 
-export async function fetchRecipes({ author } = {}) {
-  const query = author ? `?author=${encodeURIComponent(author)}` : ""
+export async function fetchRecipes({ author, sort } = {}) {
+  const params = new URLSearchParams()
+  if (author) params.set("author", author)
+  if (sort) params.set("sort", sort)
+  const query = params.size ? `?${params}` : ""
   const res = await fetch(`${API_URL}/recipes${query}`)
   const body = await handle(res)
   return body.recipes
 }
 
 export async function fetchRecipe(id) {
-  const res = await fetch(`${API_URL}/recipes/${encodeURIComponent(id)}`)
+  // Auth header is optional here; it only makes likedByMe per-viewer.
+  const res = await fetch(`${API_URL}/recipes/${encodeURIComponent(id)}`, { headers: authHeaders() })
+  return handle(res)
+}
+
+// Both resolve to { likeCount, likedByMe } and are idempotent server-side.
+export async function likeRecipe(id) {
+  const res = await fetch(`${API_URL}/recipes/${encodeURIComponent(id)}/like`, {
+    method: "PUT",
+    headers: authHeaders(),
+  })
+  return handle(res)
+}
+
+export async function unlikeRecipe(id) {
+  const res = await fetch(`${API_URL}/recipes/${encodeURIComponent(id)}/like`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  })
   return handle(res)
 }
 

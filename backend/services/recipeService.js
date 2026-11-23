@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import Like from "../models/Like.js";
 import Recipe, { UPLOADED_IMAGE_PATH } from "../models/Recipe.js";
 
 function httpError(statusCode, message) {
@@ -69,19 +70,70 @@ export async function createRecipe(input, userId) {
   return recipe.populate("author", "username");
 }
 
-export async function listRecipes({ author } = {}) {
-  const filter = {};
-  if (author !== undefined) {
-    if (!mongoose.isValidObjectId(author)) return [];
-    filter.author = author;
-  }
-  return Recipe.find(filter).sort({ createdAt: -1, _id: -1 }).populate("author", "username");
+const SORTS = {
+  newest: { createdAt: -1, _id: -1 },
+  mostLiked: { likeCount: -1, createdAt: -1, _id: -1 },
+  leastLiked: { likeCount: 1, createdAt: -1, _id: -1 },
+};
+
+const toObjectId = (id) => new mongoose.Types.ObjectId(String(id));
+
+// Recipes matching `match`, each with likeCount, likedByMe and author { _id, username }.
+function recipesWithLikes(match, { sort, viewerId } = {}) {
+  const viewer = mongoose.isValidObjectId(viewerId) ? toObjectId(viewerId) : null;
+  return Recipe.aggregate([
+    { $match: match },
+    { $lookup: { from: "likes", localField: "_id", foreignField: "recipe", as: "likes" } },
+    { $addFields: { likeCount: { $size: "$likes" }, likedByMe: { $in: [viewer, "$likes.user"] } } },
+    { $project: { likes: 0 } },
+    { $sort: Object.hasOwn(SORTS, sort) ? SORTS[sort] : SORTS.newest },
+    {
+      $lookup: {
+        from: "users",
+        localField: "author",
+        foreignField: "_id",
+        pipeline: [{ $project: { username: 1 } }],
+        as: "author",
+      },
+    },
+    { $unwind: { path: "$author", preserveNullAndEmptyArrays: true } },
+  ]);
 }
 
-export async function getRecipe(id) {
-  if (!mongoose.isValidObjectId(id)) return null;
-  return Recipe.findById(id).populate("author", "username");
+export async function listRecipes({ author, sort } = {}) {
+  const match = {};
+  if (author !== undefined) {
+    if (typeof author !== "string" || !mongoose.isValidObjectId(author)) return [];
+    match.author = toObjectId(author);
+  }
+  // No viewer here, so likedByMe would be false for everyone: leave it out.
+  return recipesWithLikes(match, { sort }).project({ likedByMe: 0 });
 }
+
+export async function getRecipe(id, viewerId) {
+  if (!mongoose.isValidObjectId(id)) return null;
+  const [recipe] = await recipesWithLikes({ _id: toObjectId(id) }, { viewerId });
+  return recipe || null;
+}
+
+async function setLike(id, userId, liked) {
+  if (!mongoose.isValidObjectId(id) || !(await Recipe.exists({ _id: id }))) {
+    throw httpError(404, "Recipe not found");
+  }
+  const key = { recipe: id, user: userId };
+  if (liked) {
+    // Upsert keeps a double like idempotent; the unique index settles concurrent ones.
+    await Like.updateOne(key, { $setOnInsert: key }, { upsert: true }).catch((err) => {
+      if (err.code !== 11000) throw err;
+    });
+  } else {
+    await Like.deleteOne(key);
+  }
+  return { likeCount: await Like.countDocuments({ recipe: id }), likedByMe: liked };
+}
+
+export const likeRecipe = (id, userId) => setLike(id, userId, true);
+export const unlikeRecipe = (id, userId) => setLike(id, userId, false);
 
 export async function updateRecipe(id, userId, updates) {
   const recipe = await findOwned(id, userId);
@@ -93,4 +145,5 @@ export async function updateRecipe(id, userId, updates) {
 export async function deleteRecipe(id, userId) {
   const recipe = await findOwned(id, userId);
   await recipe.deleteOne();
+  await Like.deleteMany({ recipe: recipe._id });
 }

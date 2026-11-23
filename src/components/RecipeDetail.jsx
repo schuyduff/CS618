@@ -1,11 +1,11 @@
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate, useParams } from "react-router-dom"
-import { ArrowDown, Pencil } from "lucide-react"
+import { ArrowDown, Heart, Pencil } from "lucide-react"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useAuth } from "../AuthContext"
-import { fetchRecipe } from "../api"
+import { fetchRecipe, likeRecipe, unlikeRecipe } from "../api"
 import DeleteRecipeButton from "./DeleteRecipeButton"
 import { FormError } from "./FormBits"
 
@@ -15,9 +15,19 @@ export default function RecipeDetail() {
   const { id } = useParams()
   const { user } = useAuth()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  // The viewer is part of the key so likedByMe refetches on login/logout.
+  const queryKey = ["recipe", id, user?._id ?? null]
   const { data: recipe, isLoading, isError, error } = useQuery({
-    queryKey: ["recipe", id],
+    queryKey,
     queryFn: () => fetchRecipe(id),
+  })
+  const likeMutation = useMutation({
+    mutationFn: () => (recipe.likedByMe ? unlikeRecipe(id) : likeRecipe(id)),
+    onSuccess: (likes) => {
+      queryClient.setQueryData(queryKey, (old) => old && { ...old, ...likes })
+      queryClient.invalidateQueries({ queryKey: ["recipes"] })
+    },
   })
 
   if (isLoading) {
@@ -33,6 +43,7 @@ export default function RecipeDetail() {
 
   const author = recipe.author?.username || "unknown"
   const isOwner = user && recipe.author?._id === user._id
+  const likes = recipe.likeCount ?? 0
 
   return (
     <article className="space-y-6">
@@ -66,6 +77,27 @@ export default function RecipeDetail() {
           </div>
         )}
       </div>
+      <div className="flex flex-wrap items-center gap-4">
+        <p className="flex items-center gap-2 font-display text-2xl font-bold">
+          <Heart aria-hidden="true" className="size-6 text-primary" />
+          {likes} like{likes === 1 ? "" : "s"}
+        </p>
+        {user ? (
+          <Button
+            variant={recipe.likedByMe ? "default" : "outline"}
+            size="sm"
+            disabled={likeMutation.isPending}
+            onClick={() => likeMutation.mutate()}
+          >
+            <Heart fill={recipe.likedByMe ? "currentColor" : "none"} /> {recipe.likedByMe ? "Unlike" : "Like"}
+          </Button>
+        ) : (
+          <Link to="/login" className="text-primary underline-offset-4 hover:underline">
+            Log in to like
+          </Link>
+        )}
+      </div>
+      <FormError message={likeMutation.error?.message} />
       <a
         href="#ingredients"
         className="flex w-full items-center justify-center gap-2 bg-muted py-3 font-sans text-xs font-bold uppercase tracking-[0.25em] text-primary hover:bg-muted/70 sm:text-sm"

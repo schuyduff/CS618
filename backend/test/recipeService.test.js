@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import { after, before, describe, it } from "node:test";
+import Like from "../models/Like.js";
 import User from "../models/User.js";
 import {
   createRecipe,
   deleteRecipe,
   getRecipe,
+  likeRecipe,
   listRecipes,
+  unlikeRecipe,
   updateRecipe,
 } from "../services/recipeService.js";
 
@@ -25,6 +28,8 @@ let other;
 before(async () => {
   await mongoose.connect(TEST_URI);
   await mongoose.connection.dropCollection("recipes").catch(() => {});
+  await mongoose.connection.dropCollection("likes").catch(() => {});
+  await Like.createIndexes(); // the drop above may have removed the unique index
   const suffix = Date.now().toString(36);
   [owner, other] = await User.create([
     { username: `chef_${suffix}`, email: `chef_${suffix}@example.com`, passwordHash: "x" },
@@ -130,5 +135,70 @@ describe("recipeService", () => {
     for (const imageUrl of ["/api/images/../users", "/etc/passwd", "file:///tmp/x.png"]) {
       await assert.rejects(() => createRecipe({ ...valid, imageUrl }, owner._id), (err) => err.statusCode === 400);
     }
+  });
+
+  it("likes idempotently per user and counts distinct users", async () => {
+    const recipe = await createRecipe(valid, owner._id);
+    const third = new mongoose.Types.ObjectId();
+    assert.deepEqual(await likeRecipe(recipe._id, owner._id), { likeCount: 1, likedByMe: true });
+    assert.deepEqual(await likeRecipe(recipe._id, owner._id), { likeCount: 1, likedByMe: true });
+    assert.equal(await Like.countDocuments({ recipe: recipe._id, user: owner._id }), 1);
+    await likeRecipe(recipe._id, other._id);
+    assert.equal((await likeRecipe(String(recipe._id), String(third))).likeCount, 3);
+    await assert.rejects(
+      () => Like.create({ recipe: recipe._id, user: owner._id }),
+      (err) => err.code === 11000
+    );
+
+    const asOwner = await getRecipe(recipe._id, String(owner._id));
+    assert.equal(asOwner.likeCount, 3);
+    assert.equal(asOwner.likedByMe, true);
+    assert.equal(asOwner.author.username, owner.username);
+    assert.equal(asOwner.author.email, undefined);
+    assert.equal((await getRecipe(recipe._id)).likedByMe, false);
+    assert.equal((await getRecipe(recipe._id, new mongoose.Types.ObjectId())).likedByMe, false);
+
+    assert.deepEqual(await unlikeRecipe(recipe._id, owner._id), { likeCount: 2, likedByMe: false });
+    assert.deepEqual(await unlikeRecipe(recipe._id, owner._id), { likeCount: 2, likedByMe: false });
+    assert.equal((await getRecipe(recipe._id, owner._id)).likedByMe, false);
+  });
+
+  it("sorts by popularity in both directions", async () => {
+    const chef = new mongoose.Types.ObjectId();
+    const titles = ["Zero", "Two", "One", "Zero again"];
+    const made = [];
+    for (const title of titles) made.push(await createRecipe({ ...valid, title }, chef));
+    await likeRecipe(made[1]._id, owner._id);
+    await likeRecipe(made[1]._id, other._id);
+    await likeRecipe(made[2]._id, owner._id);
+
+    const list = async (sort) => await listRecipes({ author: String(chef), sort });
+    const most = await list("mostLiked");
+    assert.deepEqual(most.map((r) => r.title), ["Two", "One", "Zero again", "Zero"]);
+    assert.deepEqual(most.map((r) => r.likeCount), [2, 1, 0, 0]);
+    assert.deepEqual((await list("leastLiked")).map((r) => r.title), ["Zero again", "Zero", "One", "Two"]);
+    const newest = ["Zero again", "One", "Two", "Zero"];
+    assert.deepEqual((await list("newest")).map((r) => r.title), newest);
+    assert.deepEqual((await list("bogus")).map((r) => r.title), newest);
+    assert.deepEqual((await list()).map((r) => r.title), newest);
+    // Query-string junk must fall back or come back empty, never throw (500).
+    for (const junk of ["constructor", "__proto__", "toString"]) {
+      assert.deepEqual((await list(junk)).map((r) => r.title), newest);
+    }
+    assert.deepEqual(await listRecipes({ author: { id: String(chef) } }), []);
+    assert.equal("likedByMe" in most[0], false);
+    // The author was never a real user: the recipe must still be listed.
+    assert.equal(most[0].author, undefined);
+  });
+
+  it("rejects likes on unknown recipes and removes likes with the recipe", async () => {
+    const notFound = (err) => err.statusCode === 404;
+    await assert.rejects(() => likeRecipe(new mongoose.Types.ObjectId(), owner._id), notFound);
+    await assert.rejects(() => unlikeRecipe("not-an-id", owner._id), notFound);
+
+    const recipe = await createRecipe(valid, owner._id);
+    await likeRecipe(recipe._id, other._id);
+    await deleteRecipe(recipe._id, owner._id);
+    assert.equal(await Like.countDocuments({ recipe: recipe._id }), 0);
   });
 });
