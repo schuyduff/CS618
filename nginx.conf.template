@@ -9,6 +9,15 @@ server {
     try_files $uri $uri/ /index.html;
   }
 
+  location /socket.io/ {
+    proxy_pass ${BACKEND_URL};
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $proxy_host;
+    proxy_read_timeout 1h;
+  }
+
   location /api/ {
     # Recipe image uploads are up to 5MB (backend/routes/images.js); nginx defaults to 1MB.
     client_max_body_size 6m;

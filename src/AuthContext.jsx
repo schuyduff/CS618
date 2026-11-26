@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react"
+import { createContext, useCallback, useContext, useEffect, useState } from "react"
 
 const AuthContext = createContext(null)
 
@@ -21,11 +21,12 @@ export function AuthProvider({ children }) {
     setUser(payload.user)
   }
 
-  function logout() {
+  // Stable identity so effects (e.g. the chat socket) can depend on it.
+  const logout = useCallback(() => {
     setUser(null)
     localStorage.removeItem("cs618_token")
     localStorage.removeItem("cs618_user")
-  }
+  }, [])
 
   return (
     <AuthContext.Provider value={{ user, storeSession, logout }}>

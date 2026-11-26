@@ -177,6 +177,30 @@ secret) — don't put `MONGODB_URI` there.
 
 ---
 
+## Assignment 5 — Real-time chat (Socket.IO)
+
+Signed-in users get a **Kitchen chat** panel on the homepage. The backend
+attaches a Socket.IO server to the Express HTTP server (`backend/chat.js`);
+the browser connects same-origin through the Vite (`/socket.io`, `ws: true`)
+or nginx proxy and authenticates with its JWT in the handshake.
+
+- Everyone starts in `#public`; messages are saved in MongoDB and the last 50
+  are replayed when you enter a room.
+- Commands: `/join <room>` switches rooms, `/room` shows the current one,
+  `/help` lists commands.
+
+Demo:
+
+```bash
+docker compose up -d mongo
+cd backend && npm start          # terminal 1 → :3000
+npm run dev                      # terminal 2 → :5173
+```
+
+Open two browser windows (one private/incognito so they keep separate
+sessions) at http://localhost:5173, sign in as two different users, and send
+a message from each: it appears in both windows instantly.
+
 ## Docs
 
 - `docs/assignment2_brief.md` — Assignment 2 brief / rubric

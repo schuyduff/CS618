@@ -14,6 +14,8 @@ export default defineConfig({
       // Same-origin `/api` → Express backend on :3000 (no CORS, works in
       // Codespaces regardless of the forwarded *.app.github.dev host).
       '/api': 'http://localhost:3000',
+      // Socket.IO chat (websocket upgrade + polling fallback).
+      '/socket.io': { target: 'http://localhost:3000', ws: true },
     },
   },
 })

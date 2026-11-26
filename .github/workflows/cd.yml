@@ -67,7 +67,9 @@ jobs:
         with:
           service: cs618-backend
           region: ${{ env.GCP_REGION }}
-          flags: --allow-unauthenticated
+          # Socket.IO chat keeps rooms in process memory: one instance, sticky
+          # sessions for the polling fallback, long-lived websockets.
+          flags: --allow-unauthenticated --max-instances=1 --session-affinity --timeout=3600
           image: ${{ env.BACKEND_IMAGE }}:sha-${{ github.sha }}
           env_vars: |-
             MONGODB_URI=${{ secrets.ATLAS_URI }}

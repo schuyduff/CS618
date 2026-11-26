@@ -5,6 +5,8 @@ import { Heart } from "lucide-react"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { fetchPosts, fetchRecipes } from "../api"
+import { useAuth } from "../AuthContext"
+import Chat from "./Chat"
 import { FormError } from "./FormBits"
 
 function RecipeCard({ recipe }) {
@@ -57,6 +59,7 @@ export function BlogPosts() {
 }
 
 export default function RecipeList() {
+  const { user } = useAuth()
   const [sort, setSort] = useState("newest")
   // The server orders the list (likes counted by aggregation); never re-sort here.
   const { data, isLoading, isError, error } = useQuery({
@@ -72,6 +75,11 @@ export default function RecipeList() {
           real, actual, everyday life.
         </span>
       </p>
+      {user && (
+        <section className="px-4 pb-12">
+          <Chat />
+        </section>
+      )}
       <section className="bg-muted px-4 py-12">
         <div className="mx-auto max-w-6xl">
           <div className="mb-8 flex items-center justify-end gap-2">

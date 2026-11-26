@@ -8,6 +8,7 @@ import postsRouter from "./routes/posts.js";
 import recipesRouter from "./routes/recipes.js";
 import usersRouter from "./routes/users.js";
 import { optionalAuth } from "./middleware/auth.js";
+import { attachChat } from "./chat.js";
 
 const MONGODB_URI =
   process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/cs618";
@@ -50,6 +51,7 @@ app.use((err, _req, res, _next) => {
   res.status(status).json({ error: status >= 500 ? "Internal server error" : err.message });
 });
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`Backend listening on http://localhost:${PORT}`);
 });
+attachChat(server);
