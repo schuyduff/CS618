@@ -1,6 +1,7 @@
 import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation } from "react-router-dom"
 import { LogOut, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import Chat from "./components/Chat"
 import Login from "./components/Login"
 import MyRecipes from "./components/MyRecipes"
 import PostDetail from "./components/PostDetail"
@@ -42,6 +43,11 @@ function Layout() {
             {user && (
               <NavLink to="/my" className={navClass}>
                 My recipes
+              </NavLink>
+            )}
+            {user && (
+              <NavLink to="/chat" className={navClass}>
+                Chat
               </NavLink>
             )}
             <Button size="sm" className="font-sans text-xs font-bold uppercase tracking-[0.15em]" asChild>
@@ -110,6 +116,7 @@ function App() {
               <Route path="/posts/new" element={<PostForm />} />
               <Route path="/recipes/:id/edit" element={<EditRecipe />} />
               <Route path="/my" element={<MyRecipes />} />
+              <Route path="/chat" element={<Chat />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
