@@ -8,6 +8,7 @@ import PostForm from "./components/PostForm"
 import RecipeDetail from "./components/RecipeDetail"
 import { EditRecipe, NewRecipe } from "./components/RecipeForm"
 import RecipeList, { BlogPosts } from "./components/RecipeList"
+import RecipeNotifications from "./components/RecipeNotifications"
 import Signup from "./components/Signup"
 import ThemeToggle from "./components/ThemeToggle"
 import { useAuth } from "./AuthContext"
@@ -79,6 +80,7 @@ function Layout() {
       <main className="pb-16">
         <Outlet />
       </main>
+      <RecipeNotifications />
     </div>
   )
 }

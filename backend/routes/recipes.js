@@ -37,7 +37,15 @@ router.post(
   "/",
   requireAuth,
   wrap(async (req, res) => {
-    res.status(201).json(await createRecipe(req.body, req.userId));
+    const recipe = await createRecipe(req.body, req.userId);
+    // Milestone 3: broadcast to every connected browser; the client shows a
+    // popup linking to /recipes/:id (and skips it for the recipe's author).
+    req.app.get("notifications")?.emit("recipe.created", {
+      _id: recipe._id,
+      title: recipe.title,
+      author: { _id: recipe.author._id, username: recipe.author.username },
+    });
+    res.status(201).json(recipe);
   })
 );
 

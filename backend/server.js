@@ -54,4 +54,7 @@ app.use((err, _req, res, _next) => {
 const server = app.listen(PORT, () => {
   console.log(`Backend listening on http://localhost:${PORT}`);
 });
-attachChat(server);
+const io = attachChat(server);
+// Milestone 3: open namespace (no login needed) for "new recipe" popups. It
+// rides the same connection as chat but never joins chat rooms.
+app.set("notifications", io.of("/notifications"));
